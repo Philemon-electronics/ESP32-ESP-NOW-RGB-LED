@@ -1,0 +1,43 @@
+#include <WiFi.h>
+#include <esp_now.h>
+
+const int RGB_PIN = 48;     // try 38 if the light stays off
+
+volatile uint8_t newColour = 0;
+uint8_t shownColour = 0;
+
+void onReceive(const esp_now_recv_info_t *info, const uint8_t *data, int len) {
+  if (len == 2 && data[0] == 0xA5) newColour = data[1];
+}
+
+void setup() {
+  Serial.begin(115200);
+
+  rgbLedWrite(RGB_PIN, 40, 40, 40);   // white flash = LED test
+  delay(1000);
+  rgbLedWrite(RGB_PIN, 0, 0, 0);
+
+  WiFi.mode(WIFI_STA);
+  WiFi.setChannel(1);
+
+  if (esp_now_init() != ESP_OK) {
+    Serial.println("ESP-NOW failed");
+    while (true) delay(1000);
+  }
+  esp_now_register_recv_cb(onReceive);
+
+  Serial.println("Receiver ready");
+}
+
+void loop() {
+  uint8_t c = newColour;
+
+  if (c != shownColour) {
+    shownColour = c;
+    if (c == 1) rgbLedWrite(RGB_PIN, 60, 0, 0);        // red
+    else if (c == 2) rgbLedWrite(RGB_PIN, 0, 0, 60);   // blue
+    else if (c == 3) rgbLedWrite(RGB_PIN, 0, 60, 0);   // green
+    Serial.printf("Showing colour %d\n", c);
+  }
+  delay(5);
+}
